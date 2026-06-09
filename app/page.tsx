@@ -1,65 +1,148 @@
-import Image from "next/image";
+"use client";
+
+import { useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
 
 export default function Home() {
+  const [file, setFile] = useState<File | null>(null);
+  const [jobDescription, setJobDescription] = useState("");
+  const [result, setResult] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAnalyze = async () => {
+    if (!file) {
+      alert("Please upload a resume PDF");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError("");
+      setResult("");
+
+      const formData = new FormData();
+
+      formData.append("resume", file);
+      formData.append("jobDescription", jobDescription);
+
+      const response = await fetch("/api/review", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.error || "Something went wrong");
+        return;
+      }
+
+      setResult(data.result);
+    } catch (err) {
+      console.error(err);
+      setError("Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+  };
+  const handleReset = () => {
+    setFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    setJobDescription("");
+    setResult("");
+    setError("");
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <main className="min-h-screen bg-slate-50 text-amber-950">
+      <div className="max-w-6xl mx-auto px-6 py-10">
+        {/* Hero */}
+        <div className="text-center mb-12">
+          <h1 className="text-5xl font-bold text-slate-900">
+            AI Resume Reviewer
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+          <p className="text-slate-500 mt-4 text-lg">
+            ATS Analysis • Job Match Evaluation • Hiring Insights
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+
+        {/* Upload Section */}
+        <div className="grid md:grid-cols-2 gap-6 mb-8">
+          <div className="bg-white border rounded-2xl p-6 shadow-sm">
+            <h2 className="font-semibold text-lg mb-4">Upload Resume</h2>
+
+            <input
+              type="file"
+              accept=".pdf"
+              ref={fileInputRef}
+              onChange={(e) => {
+                if (e.target.files?.[0]) {
+                  setFile(e.target.files[0]);
+                }
+              }}
+              className="w-full cursor-pointer"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+            {file && (
+              <div className="mt-4 p-3 bg-green-50 rounded-lg text-green-700">
+                📄 {file.name}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white border rounded-2xl p-6 shadow-sm">
+            <h2 className="font-semibold text-lg mb-4">
+              Job Description (Optional)
+            </h2>
+
+            <textarea
+              value={jobDescription}
+              onChange={(e) => setJobDescription(e.target.value)}
+              placeholder="Paste job description here..."
+              className="w-full h-40 border rounded-xl p-4 resize-none"
+            />
+          </div>
         </div>
-      </main>
-    </div>
+
+        {/* Button */}
+        <div className="text-center mb-8">
+          <button
+            onClick={handleAnalyze}
+            disabled={loading}
+            className="bg-black text-white px-8 py-3 rounded-xl hover:bg-gray-800 transition disabled:opacity-50"
+          >
+            {loading ? "Analyzing Resume..." : "✨ Analyze Resume"}
+          </button>
+          <button
+            onClick={handleReset}
+            disabled={loading}
+            className="bg-black text-white px-8 py-3 rounded-xl hover:bg-gray-800 transition disabled:opacity-50 ml-4"
+          >
+            {loading ? "Resetting..." : "Reset"}
+          </button>
+        </div>
+
+        {/* Error */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 mb-6">
+            {error}
+          </div>
+        )}
+
+        {/* Result */}
+        {result && (
+          <div className="bg-white border rounded-2xl shadow-sm p-8">
+            <div className="prose prose-slate max-w-none">
+              <ReactMarkdown>{result}</ReactMarkdown>
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
   );
 }
